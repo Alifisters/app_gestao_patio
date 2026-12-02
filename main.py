@@ -5,7 +5,7 @@ from datetime import datetime
 from gestao_patio import exe_etl_siab, calculo_media
 
 
-@st.cache_data(ttl=1800)
+@st.cache_data(ttl=1200)
 def carregar_dados_api():
     patio_interno, patio_externo, mov_ticket, his_siab, dados_sap, analise_prazo, ultm_atualizacao = exe_etl_siab()
     return patio_interno, patio_externo, mov_ticket, his_siab, dados_sap, analise_prazo, ultm_atualizacao
@@ -48,15 +48,23 @@ armazem_selecionado = st.sidebar.multiselect("Armazens:", ARMAZENS)
 tipo_pesagem_sel = st.sidebar.selectbox("Tipo de Pesagem", TIPO_PESAGEM)
 status_prazo = st.sidebar.multiselect(
     "Status Prazo Retirada", (list(analise_prazo["Status Atraso"].unique())))
-produto_sel = st.sidebar.multiselect(label="Produto(s):",options=(list(his_siab["Produto"].unique())), default=["MILHO EM GRAOS","SOJA EM GRAOS"])
+produto_sel = st.sidebar.multiselect(label="Produto(s):",options=list(his_siab["Produto"].unique()), default=list(["MILHO EM GRAOS","SOJA EM GRAOS"]))
 
 # Definição de Dataframes
 patio_interno_filt = patio_interno.copy()
+
 pesagem_dia = mov_ticket[["Placa", "Transacionador", "Produto", "Tipo Pesagem","Peso Total Liquido", "Pesagem Saída", "Centro-Armazem"]].copy().dropna(subset="Pesagem Saída")
-veiculos_dia = pesagem_dia.copy().sort_values("Pesagem Saída")
+pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"]).sort_values()
+
+veiculos_dia = pesagem_dia.copy()
+veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"], dayfirst=True).sort_values()
+
 dados_sap_filt = dados_sap[['Material', 'Docto.', 'Pedido','Vál.até', 'Cidade', 'Nome', 'Centro', 'UM', 'Qtd.Pendente']]
+
 tempos_siab = his_siab
-relatorio_wa = mov_ticket
+
+relatorio_wa = mov_ticket.dropna(subset="Pesagem Saída")
+relatorio_wa["Pesagem Saída"] = pd.to_datetime(relatorio_wa["Pesagem Saída"]).sort_values()
 
 # Condições utilizando filtros definidos
 if cliente_selecionado != "Todos":
@@ -66,7 +74,7 @@ if cliente_selecionado != "Todos":
     dados_sap_filt = dados_sap_filt[dados_sap_filt["Nome"] == cliente_selecionado]
     tempos_siab = tempos_siab[tempos_siab["Transacionador"] == cliente_selecionado]
     analise_prazo = analise_prazo[analise_prazo["Nome"] == cliente_selecionado]
-    relatorio_wa = relatorio_wa[relatorio_wa["Transacionador"]==cliente_selecionado]
+    relatorio_wa = relatorio_wa[relatorio_wa["Transacionador"] == cliente_selecionado]
 
 if armazem_selecionado:
     patio_interno_filt = patio_interno_filt[patio_interno_filt["Centro"].isin(armazem_selecionado)]
@@ -76,7 +84,7 @@ if armazem_selecionado:
     tempos_siab = tempos_siab[tempos_siab["Centro"].isin(armazem_selecionado)]
     dados_sap_filt = dados_sap_filt[dados_sap_filt["Centro"].isin(armazem_selecionado)]
     analise_prazo = analise_prazo[analise_prazo["Centro-Armazem"].isin(armazem_selecionado)]
-    relatorio_wa = relatorio_wa[relatorio_wa["Centro-Armazem"].isin(armazem_selecionado)]
+    relatorio_wa = relatorio_wa[relatorio_wa["Centro-Armazem"].isin(armazem_selecionado)] 
 
 if status_prazo:
     analise_prazo = analise_prazo[analise_prazo["Status Atraso"].isin(status_prazo)]
@@ -200,15 +208,16 @@ with tab_graficos:
                 ).update_xaxes(title_text="")
 
                 # Renderiza o gráfico na tela
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, width="stretch")
             else:
                 st.warning(
                     "Nenhum veículo encontrado para a combinação de filtros selecionada.")
 
         with col_qtd_dia:
             if not veiculos_dia.empty:  # Gráfico Qtd Veiculos por dia
-                veiculos_dia = veiculos_dia[["Produto","Pesagem Saída", "Centro-Armazem", "Placa"]].groupby(
-                    ["Produto","Pesagem Saída", "Centro-Armazem"]).count().reset_index().sort_values(["Pesagem Saída"])
+                #veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"]).sort_values()
+                veiculos_dia = veiculos_dia[["Produto","Pesagem Saída", "Centro-Armazem", "Placa"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).count().reset_index().sort_values("Pesagem Saída")
+                veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%d/%m/%Y")
                 fig_qtd_dia = px.bar(
                     veiculos_dia,
                     x="Centro-Armazem",
@@ -239,8 +248,9 @@ with tab_graficos:
 
     # Gráfico de volume pesado por dia
     if not pesagem_dia.empty:
-        pesagem_dia = pesagem_dia[["Produto","Peso Total Liquido", "Pesagem Saída", "Centro-Armazem"]
-                                  ].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).sum().reset_index().sort_values(["Pesagem Saída"])
+        #pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"], dayfirst = True).sort_values()
+        pesagem_dia = pesagem_dia[["Produto","Peso Total Liquido", "Pesagem Saída", "Centro-Armazem"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).sum().reset_index().sort_values("Pesagem Saída")
+        pesagem_dia["Pesagem Saída"] = pesagem_dia["Pesagem Saída"].dt.strftime(r"%d/%m/%Y")
         fig_pesagem = px.bar(
             pesagem_dia,
             x='Centro-Armazem',
@@ -285,6 +295,7 @@ with tab_whatsapp:
     # 1. Volume Carregado na Semana
     if not relatorio_wa.empty:
         resumo_relatorio_wa = relatorio_wa.groupby(["Centro-Armazem","Produto","Pesagem Saída"]).agg({'Peso Total Liquido':'sum','Placa':'count'}).reset_index()
+        resumo_relatorio_wa["Pesagem Saída"] = resumo_relatorio_wa["Pesagem Saída"].dt.strftime(r"%d/%m/%Y")
         texto_wa = f"*RESUMO OPERACIONAL -  PÁTIOS E EMBARQUES*\n"
         centros_c_dados = resumo_relatorio_wa["Centro-Armazem"].unique()
         for centro in centros_c_dados:
