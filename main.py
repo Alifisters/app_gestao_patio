@@ -10,7 +10,6 @@ def carregar_dados_api():
     patio_interno, patio_externo, mov_ticket, his_siab, dados_sap, analise_prazo, ultm_atualizacao = exe_etl_siab()
     return patio_interno, patio_externo, mov_ticket, his_siab, dados_sap, analise_prazo, ultm_atualizacao
 
-
 with st.spinner("Conectando ao Siab e carregando dados..."):
     patio_interno, patio_externo, mov_ticket, his_siab, dados_sap, analise_prazo, ultm_atualizacao = carregar_dados_api()
 st.success(
@@ -49,14 +48,15 @@ tipo_pesagem_sel = st.sidebar.selectbox("Tipo de Pesagem", TIPO_PESAGEM)
 status_prazo = st.sidebar.multiselect(
     "Status Prazo Retirada", (list(analise_prazo["Status Atraso"].unique())))
 produto_sel = st.sidebar.multiselect(label="Produto(s):",options=list(his_siab["Produto"].unique()), default=list(["MILHO EM GRAOS","SOJA EM GRAOS"]))
-# Definição formato data
+
+# Definição de data e horario local
 locale.setlocale(locale.LC_TIME, 'pt_BR.UTF-8')
 
 # Definição de Dataframes
 patio_interno_filt = patio_interno.copy()
 
 pesagem_dia = mov_ticket[["Placa", "Transacionador", "Produto", "Tipo Pesagem","Peso Total Liquido", "Pesagem Saída", "Centro-Armazem"]].copy().dropna(subset="Pesagem Saída")
-pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"]).sort_values()
+pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"], format="%d/%m/%Y").sort_values()
 
 veiculos_dia = pesagem_dia.copy()
 veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"], format="%d/%m/%Y").sort_values()
@@ -66,7 +66,7 @@ dados_sap_filt = dados_sap[['Material', 'Docto.', 'Pedido','Vál.até', 'Cidade'
 tempos_siab = his_siab
 
 relatorio_wa = mov_ticket.dropna(subset="Pesagem Saída")
-relatorio_wa["Pesagem Saída"] = pd.to_datetime(relatorio_wa["Pesagem Saída"]).sort_values()
+relatorio_wa["Pesagem Saída"] = pd.to_datetime(relatorio_wa["Pesagem Saída"], format="%d/%m/%Y").sort_values()
 
 # Condições utilizando filtros definidos
 if cliente_selecionado != "Todos":
@@ -217,7 +217,6 @@ with tab_graficos:
 
         with col_qtd_dia:
             if not veiculos_dia.empty:  # Gráfico Qtd Veiculos por dia
-                #veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"]).sort_values()
                 veiculos_dia = veiculos_dia[["Produto","Pesagem Saída", "Centro-Armazem", "Placa"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).count().reset_index().sort_values("Pesagem Saída")
                 veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%a - %d/%m").str.capitalize()
                 fig_qtd_dia = px.bar(
@@ -250,9 +249,8 @@ with tab_graficos:
 
     # Gráfico de volume pesado por dia
     if not pesagem_dia.empty:
-        #pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"], dayfirst = True).sort_values()
         pesagem_dia = pesagem_dia[["Produto","Peso Total Liquido", "Pesagem Saída", "Centro-Armazem"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).sum().reset_index().sort_values("Pesagem Saída")
-        pesagem_dia["Pesagem Saída"] = pesagem_dia["Pesagem Saída"].dt.strftime(r"%d/%m/%Y")
+        pesagem_dia["Pesagem Saída"] = pesagem_dia["Pesagem Saída"].dt.strftime(r"%a - %d/%m").str.capitalize()
         fig_pesagem = px.bar(
             pesagem_dia,
             x='Centro-Armazem',
