@@ -219,7 +219,7 @@ with tab_graficos:
             if not veiculos_dia.empty:  # Gráfico Qtd Veiculos por dia
                 #veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"]).sort_values()
                 veiculos_dia = veiculos_dia[["Produto","Pesagem Saída", "Centro-Armazem", "Placa"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).count().reset_index().sort_values("Pesagem Saída")
-                veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%a - %d/%m").str.capitilize()
+                veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%a - %d/%m").str.capitalize()
                 fig_qtd_dia = px.bar(
                     veiculos_dia,
                     x="Centro-Armazem",
