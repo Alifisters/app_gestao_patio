@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 from datetime import datetime
 from gestao_patio import exe_etl_siab, calculo_media
-
+import locale
 
 @st.cache_data(ttl=1200)
 def carregar_dados_api():
@@ -49,6 +49,8 @@ tipo_pesagem_sel = st.sidebar.selectbox("Tipo de Pesagem", TIPO_PESAGEM)
 status_prazo = st.sidebar.multiselect(
     "Status Prazo Retirada", (list(analise_prazo["Status Atraso"].unique())))
 produto_sel = st.sidebar.multiselect(label="Produto(s):",options=list(his_siab["Produto"].unique()), default=list(["MILHO EM GRAOS","SOJA EM GRAOS"]))
+# Definição formato data
+locale.setlocale(locale.LC_TIME, 'pt_BR.UTF-8')
 
 # Definição de Dataframes
 patio_interno_filt = patio_interno.copy()
@@ -57,7 +59,7 @@ pesagem_dia = mov_ticket[["Placa", "Transacionador", "Produto", "Tipo Pesagem","
 pesagem_dia["Pesagem Saída"] = pd.to_datetime(pesagem_dia["Pesagem Saída"]).sort_values()
 
 veiculos_dia = pesagem_dia.copy()
-veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"], dayfirst=True).sort_values()
+veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"], format="%d/%m/%Y").sort_values()
 
 dados_sap_filt = dados_sap[['Material', 'Docto.', 'Pedido','Vál.até', 'Cidade', 'Nome', 'Centro', 'UM', 'Qtd.Pendente']]
 
@@ -217,7 +219,7 @@ with tab_graficos:
             if not veiculos_dia.empty:  # Gráfico Qtd Veiculos por dia
                 #veiculos_dia["Pesagem Saída"] = pd.to_datetime(veiculos_dia["Pesagem Saída"]).sort_values()
                 veiculos_dia = veiculos_dia[["Produto","Pesagem Saída", "Centro-Armazem", "Placa"]].groupby(["Produto","Pesagem Saída", "Centro-Armazem"]).count().reset_index().sort_values("Pesagem Saída")
-                veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%d/%m/%Y")
+                veiculos_dia["Pesagem Saída"] = veiculos_dia["Pesagem Saída"].dt.strftime(r"%a - %d/%m").str.capitilize()
                 fig_qtd_dia = px.bar(
                     veiculos_dia,
                     x="Centro-Armazem",
